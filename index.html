@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ôn thi trắc nghiệm</title>
+<meta name="claude:search" content="Trang ôn thi trắc nghiệm nhiều môn, bắt đầu với Vật lý đại cương. Làm đề ngẫu nhiên có đồng hồ đếm ngược, xem đáp án kèm công thức và cách giải, ôn lại câu sai. Giao diện nền tối.">
+<style>
+:root{color-scheme:dark;--bg:#151923;--card:#1d2230;--line:#30384b;--tx:#d8dde9;--mu:#939cb2;--ac:#8fb6ee;--ok:#8fcb9c;--bad:#e39aa0;--warn:#dcbc7e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+:root{padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.sol{margin-top:14px;padding:10px 14px;border-left:3px solid var(--ac);background:#242c40;border-radius:6px}
+.chk{display:flex;gap:8px;align-items:center;margin:12px 0;cursor:pointer}
+.sub{display:flex;justify-content:space-between;align-items:center;width:100%;margin-top:10px;padding:14px}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:2;display:flex;justify-content:space-between;align-items:center;padding:12px 20px;background:var(--bg);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}
+#timer{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ac)}
+#timer.low{color:var(--bad)}
+.wrap{max-width:1060px;margin:auto;padding:20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start}
+aside{position:sticky;top:72px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px;scroll-margin-top:72px}
+.home{max-width:620px;margin:40px auto}
+.grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:14px}
+button{font:inherit;color:var(--tx);background:#262d3e;border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--ac)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.primary{background:var(--ac);border-color:var(--ac);color:#111624;font-weight:600}
+.grid button{position:relative;aspect-ratio:1;border-radius:50%;padding:0}
+.grid .filled{background:#3a5586}
+.grid .cur{outline:2px solid var(--ac);outline-offset:2px}
+.grid .flag::after{content:"";position:absolute;top:0;right:0;width:10px;height:10px;border-radius:50%;background:var(--warn)}
+.g{background:#1e3a2c!important;border-color:var(--ok)!important}
+.r{background:#43272f!important;border-color:var(--bad)!important}
+.opt,.ans{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;margin-top:10px;padding:11px 14px;border:1px solid var(--line);border-radius:10px}
+.opt i,.ans i{flex:none;width:26px;height:26px;border:1.5px solid var(--mu);border-radius:50%;text-align:center;font-style:normal;font-size:14px;line-height:23px}
+.opt.sel{background:#2b3a5a;border-color:var(--ac)}
+.opt.sel i{background:var(--ac);border-color:var(--ac);color:#111624;font-weight:700}
+.q{font-size:18px;margin:8px 0 14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.mu{color:var(--mu);font-size:14px}
+.full{width:100%}
+.score{font-size:54px;font-weight:700;color:var(--ac);line-height:1.2}
+.tag{margin-left:8px;font-weight:700;white-space:nowrap}
+.okt{color:var(--ok);font-weight:700}.badt{color:var(--bad);font-weight:700}
+.warn{color:var(--warn)}
+.v{position:relative;display:inline-block;font-style:italic;font-weight:600}
+.v::after{content:"→";position:absolute;left:0;right:0;top:-.8em;font:normal .7em/1 system-ui,sans-serif;text-align:center}
+@media(max-width:760px){.wrap{grid-template-columns:1fr;padding:12px}aside{position:static}.grid{grid-template-columns:repeat(10,1fr);gap:5px}.grid button{font-size:13px}}
+</style>
+</head>
+<body>
+<header><h1>Ôn thi trắc nghiệm</h1><div id="timer"></div><button data-a=list>Các môn</button></header>
+<div id="app"></div>
+<script>
+/* NGÂN HÀNG CÂU HỎI
+   [nguồn "đề.câu", câu hỏi, [ĐÁP ÁN ĐÚNG đứng đầu, các phương án sai], giải thích]
+   Thứ tự đáp án được trộn ngẫu nhiên khi hiển thị. {X} = vectơ X. */
+const SUBJECTS=[
+/* Mỗi môn: {id, name, size: số câu mỗi đề, minutes, vectors: đổi {X} thành vectơ, bank: [...]} */
+{id:"vatly",name:"Vật lý đại cương",size:20,minutes:40,vectors:true,bank:[
+["1.1","Độ biến thiên nội năng của n mol khí lý tưởng lưỡng nguyên tử biến đổi từ trạng thái (1) sang trạng thái (2) là:",["ΔU = (5/2)·nRΔT","ΔU = (1/2)·nRΔT","ΔU = (3/2)·nRΔT","ΔU = (i/2)·nRΔT"],"⚠ ΔU = n·(i/2)·R·ΔT. Khí lưỡng nguyên tử i = 5 → ΔU = (5/2)nRΔT. (Phương án i/2 là dạng tổng quát, cũng đúng.)"],
+["1.2","Động lượng là một đại lượng:",["Đặc trưng cho chuyển động về mặt động lực học, bằng tích của khối lượng và vectơ vận tốc","Đặc trưng cho chuyển động về mặt động lực học, bằng tích của khối lượng và bình phương độ lớn vận tốc","Đặc trưng cho chuyển động về mặt động lực học, bằng tích của khối lượng và độ lớn vận tốc","Đặc trưng cho sự thay đổi nhanh chậm của chuyển động"],"{p} = m{v}: là vectơ cùng hướng vận tốc, đặc trưng về mặt động lực học."],
+["1.3","Một chất điểm chuyển động trên quỹ đạo tròn bán kính R = 20 cm với gia tốc tiếp tuyến không đổi a<sub>t</sub> = 5 cm/s². Tìm gia tốc góc β.",["0,25 rad/s²","0,2 rad/s²","0,3 rad/s²","0,15 rad/s²"],"a<sub>t</sub> = βR → β = a<sub>t</sub>/R = 5/20 = 0,25 rad/s². (Đề in nhầm đơn vị là rad/s.)"],
+["1.4,4.17","Độ lớn của lực Lo-ren-xơ không phụ thuộc vào",["Khối lượng của điện tích","Giá trị của điện tích","Độ lớn cảm ứng từ","Độ lớn vận tốc của điện tích"],"f = |q|vB·sin α: công thức không có khối lượng m."],
+["1.5","Hai điện tích điểm q<sub>1</sub> = 2q<sub>2</sub> = 4·10⁻⁹ C đặt cách nhau 10 cm trong chân không. Hiệu điện thế tại hai điểm đặt hai điện tích là",["180 V","13,5 V","135 V","270 V"],"V = kq/r. Tại q<sub>1</sub>: V = 9·10⁹·2·10⁻⁹/0,1 = 180 V. Tại q<sub>2</sub>: V = 360 V. Hiệu điện thế: 180 V."],
+["1.6","Một động cơ nhiệt lí tưởng hoạt động giữa 2 nguồn nhiệt 100°C và 25,4°C, công mà động cơ thực hiện là 2 kJ. Hiệu suất của động cơ này có giá trị là",["H = 20,0%","H = 76,4%","H = 25,4%","H = 74,6%"],"H = 1 − T<sub>2</sub>/T<sub>1</sub> = 1 − 298,4/373 = 20% (đổi sang K trước)."],
+["1.7","Cho hai điện tích q<sub>1</sub> = 5·10⁻⁹ C, q<sub>2</sub> = −5·10⁻⁹ C đặt cách nhau 10 cm. Xác định vectơ cường độ điện trường tại điểm M nằm trên đường thẳng đi qua hai điện tích đó và cách đều hai điện tích.",["36000 V/m","45000 V/m","12500 V/m","18000 V/m"],"E = kq/r² với r = 5 cm. Hai vectơ tại M cùng chiều nên E = 2·9·10⁹·5·10⁻⁹/0,05² = 36000 V/m."],
+["1.8","Nếu lực từ tác dụng lên đoạn dây dẫn mang dòng điện tăng 2 lần thì độ lớn cảm ứng từ tại vị trí đặt đoạn dây đó",["Vẫn không đổi","Tăng 2 lần","Giảm 2 lần","Tăng 4 lần"],"B = F/(Il·sin α) đặc trưng cho từ trường: I tăng thì F tăng, B không đổi."],
+["1.9,4.9","Độ dài bước sóng của photon có năng lượng 3,2·10⁻¹⁹ J là:",["620 nm","420 nm","210 nm","530 nm"],"ε = hc/λ → λ = hc/ε = 6,625·10⁻³⁴·3·10⁸/(3,2·10⁻¹⁹) ≈ 621 nm."],
+["1.10","Mômen lực là đại lượng đặc trưng cho",["tác dụng làm quay của lực quanh trục","tốc độ quay của chuyển động","sự nhanh chậm của chuyển động","tốc độ biến thiên của vận tốc"],"{M} = {r} × {F}: đo tác dụng làm quay của lực."],
+["1.11","Nếu động lượng được bảo toàn trong va chạm bất kỳ thì động năng:",["Bảo toàn trong va chạm đàn hồi","Bảo toàn trong trường hợp không có lực thế","Bảo toàn trong trường lực thế","Cũng được bảo toàn"],"Va chạm đàn hồi bảo toàn cả động lượng và động năng. Va chạm mềm mất một phần động năng thành nhiệt, biến dạng."],
+["1.12","Hai quả cầu kim loại nhiễm điện |q<sub>1</sub>| = |q<sub>2</sub>| đặt cố định, rất gần nhau. Gọi trị số lực tương tác điện giữa chúng khi q<sub>1</sub> trái dấu q<sub>2</sub> là F, khi q<sub>1</sub> cùng dấu q<sub>2</sub> là F′. Vậy:",["F &gt; F′","F = F′","Không xác định được","F &lt; F′"],"F = k|q<sub>1</sub>q<sub>2</sub>|/r². Trái dấu: điện tích dồn về phía gần nhau, r hiệu dụng giảm → F &gt; F′."],
+["1.13","Dòng điện cảm ứng trong mạch kín có chiều",["sao cho từ trường cảm ứng có chiều chống lại sự biến thiên từ thông ban đầu qua mạch","sao cho từ trường cảm ứng luôn ngược chiều với từ trường ngoài","sao cho từ trường cảm ứng luôn cùng chiều với từ trường ngoài","hoàn toàn ngẫu nhiên"],"Faraday – Len-xơ: ε<sub>c</sub> = −dΦ/dt. Dấu trừ nghĩa là từ trường cảm ứng chống lại biến thiên từ thông."],
+["1.14,3.5","Chọn phát biểu ĐÚNG:",["Vectơ gia tốc biểu thị sự thay đổi về phương và cả độ lớn của vectơ vận tốc","Vectơ gia tốc là đạo hàm của độ lớn vận tốc nhân với vectơ đơn vị pháp tuyến với quỹ đạo","Vectơ gia tốc là đạo hàm của độ lớn vận tốc nhân với vectơ đơn vị tiếp tuyến với quỹ đạo","Vectơ gia tốc biểu thị sự thay đổi nhanh chậm của chuyển động"],"{a} = d{v}/dt = {a}<sub>t</sub> + {a}<sub>n</sub>: tiếp tuyến đổi độ lớn, pháp tuyến đổi phương."],
+["1.15","Một đoạn dây dẫn mang dòng điện 1,5 A chịu một lực từ 5 N. Sau đó cường độ dòng điện thay đổi thì lực từ tác dụng lên đoạn dây là 20 N. Cường độ dòng điện đã",["Tăng thêm 4,5 A","Tăng thêm 6 A","Giảm bớt 6 A","Giảm bớt 4,5 A"],"F = BIl·sin α tỉ lệ với I → I′ = 1,5·20/5 = 6 A, tức tăng 4,5 A."],
+["1.16,4.8","Tụ điện là",["hệ thống gồm hai vật dẫn đặt gần nhau và ngăn cách nhau bằng một lớp cách điện","hệ thống gồm hai vật dẫn đặt tiếp xúc với nhau và được bao bọc bằng điện môi","hệ thống hai vật dẫn đặt cách nhau một khoảng đủ xa","hệ thống gồm hai vật đặt gần nhau và ngăn cách nhau bằng một lớp cách điện"],"Tụ điện gồm hai vật dẫn gần nhau, cách điện với nhau; C = Q/U."],
+["1.17","Phát biểu nào đúng về định luật Stefan-Boltzmann? (1) Giúp xác định năng suất phát xạ toàn phần của vật đen tuyệt đối; (2) Dựa trên lý thuyết lượng tử; (3) Không cho biết sự phân phối năng lượng theo bước sóng.",["Câu (1) và (3) đúng","Câu (2) và (3) đúng","Câu (1) và (2) đúng","Các câu (1), (2) và (3) đều đúng"],"R = σT⁴. (1) đúng; (2) sai vì không suy ra từ thuyết lượng tử; (3) đúng, phân bố theo λ cần công thức Planck."],
+["1.18","Trong các hệ thức sau, hệ thức nào biểu diễn cho quá trình nén đẳng nhiệt một lượng khí?",["ΔU = 0","ΔU = A","ΔU = Q","ΔU = A + Q"],"Đẳng nhiệt: ΔT = 0 → ΔU = n(i/2)RΔT = 0, khi đó Q = −A."],
+["1.19","Một vật nhỏ, khối lượng m = 2 kg ném đứng lên cao từ mặt đất với vận tốc đầu 20 m/s, rồi rơi xuống đất. Tính công của trọng lực thực hiện trong quá trình vật chuyển động.",["0 J","−400 J","200 J","400 J"],"A<sub>P</sub> = mg(h<sub>đầu</sub> − h<sub>cuối</sub>) = 0 vì vật trở về mặt đất."],
+["2.1","Chọn phát biểu ĐÚNG:",["Vectơ vận tốc có phương tiếp tuyến với quỹ đạo và chiều là chiều chuyển động","Không có câu nào đúng","Vectơ vận tốc biểu thị sự chuyển động của hệ quy chiếu","Vectơ vận tốc là đạo hàm của quãng đường mà chất điểm đi được"],"{v} = d{r}/dt: tiếp tuyến quỹ đạo, theo chiều chuyển động."],
+["2.2","Với một tụ điện xác định, nếu hiệu điện thế hai đầu tụ giảm 2 lần thì năng lượng điện trường của tụ",["giảm 4 lần","không đổi","tăng 2 lần","tăng 4 lần"],"W = CU²/2 tỉ lệ với U² → U giảm 2 lần thì W giảm 4 lần."],
+["2.3,3.17","Công thoát của một vật liệu bức xạ photon là 4,0 eV. Nếu photon mang năng lượng 16 eV đến đập vào bề mặt vật liệu trên thì động năng cực đại của electron bật ra là:",["12 eV","4 eV","0,25 eV","20 eV"],"Einstein: ε = A + K<sub>max</sub> → K<sub>max</sub> = 16 − 4 = 12 eV."],
+["2.4,3.10","Một vành đĩa đồng chất bán kính R = 0,2 m, có khối lượng m = 5 kg phân bố đều, quay quanh trục đi qua tâm đĩa và vuông góc với đĩa. Xác định momen quán tính của vành đĩa.",["0,2 kg·m²","0,02 kg·m²","0,1 kg·m²","2 kg·m²"],"⚠ Vành tròn: I = mR² = 5·0,2² = 0,2 kg·m². Nếu là đĩa đặc: I = mR²/2 = 0,1."],
+["2.5","Từ trường đều là từ trường mà các đường sức từ là các đường",["Thẳng song song và cách đều nhau","Thẳng","Thẳng song song","Song song"],"Từ trường đều: {B} như nhau tại mọi điểm → đường sức thẳng, song song, cách đều."],
+["2.6","Đơn vị của vectơ cường độ từ trường trong hệ SI là",["Ampe trên mét (A/m)","Vêbe (Wb)","Ampe (A)","Tesla (T)"],"{B} = μμ<sub>0</sub>{H}. H đo bằng A/m, B đo bằng T."],
+["2.7","Một động cơ nhiệt nhận từ nguồn nóng một nhiệt lượng 1200 J và truyền cho nguồn lạnh một nhiệt lượng 900 J. Hiệu suất của động cơ là",["25%","75%","lớn hơn 75%","nhỏ hơn 25%"],"H = (Q<sub>1</sub> − Q<sub>2</sub>)/Q<sub>1</sub> = (1200 − 900)/1200 = 25%."],
+["2.8","1 vêbe bằng",["1 T·m²","1 T/m²","1 T·m","1 T/m"],"Φ = BS·cos α → 1 Wb = 1 T·m²."],
+["2.9,3.8,4.20","Tính lực tương tác tĩnh điện giữa một êlectron và một prôtôn nếu khoảng cách giữa chúng bằng 5·10⁻⁹ cm. Coi rằng êlectron và prôtôn là những điện tích điểm.",["9,2·10⁻⁸ N","4,6·10⁻¹⁸ N","9,2·10⁻¹⁸ N","9,2·10⁻¹² N"],"F = ke²/r² = 9·10⁹·(1,6·10⁻¹⁹)²/(5·10⁻¹¹)² ≈ 9,2·10⁻⁸ N. Nhớ đổi cm sang m."],
+["2.10","Khi khối lượng giảm một nửa và vận tốc của vật tăng gấp đôi thì động lượng của vật:",["không đổi","tăng gấp 2","tăng gấp 4","tăng gấp 8"],"p = mv → p′ = (m/2)(2v) = mv."],
+["2.11","Một vật khối lượng m, đặt ở độ cao z so với mặt đất trong trọng trường của Trái Đất thì thế năng trọng trường của vật được xác định theo công thức:",["W<sub>t</sub> = mgz","W<sub>t</sub> = mg","W<sub>t</sub> = (1/2)·mgz"],"W<sub>t</sub> = mgz (gốc thế năng ở mặt đất). Đề gốc in lặp phương án mg nên chỉ giữ một."],
+["2.12,4.18","Trong nguyên tử hyđrô, electron chuyển động đều theo quỹ đạo tròn có bán kính R = 5·10⁻⁹ m, với vận tốc 2,2·10⁸ cm/s. Tìm tần số của electron.",["7·10¹³ Hz","7·10¹⁴ Hz","7·10¹² Hz","7·10¹⁵ Hz"],"⚠ f = v/(2πR) = 2,2·10⁶/(2π·5·10⁻⁹) ≈ 7·10¹³ Hz. Bán kính Bohr thực là 5·10⁻¹¹ m (ra 7·10¹⁵), đề có thể in nhầm."],
+["2.13","Cường độ điện trường do một điện tích điểm gây ra ở một vị trí cách nó 2 m là 400 V/m. Cường độ điện trường tại một vị trí cách nó 4 m là:",["100 V/m","200 V/m","800 V/m","400 V/m"],"E = kq/r² → r gấp 2 thì E giảm 4 lần: 400/4 = 100 V/m."],
+["2.14,3.19","Tại một điểm có 2 cường độ điện trường thành phần vuông góc với nhau và có độ lớn là 3000 V/m và 4000 V/m. Độ lớn cường độ điện trường tổng hợp là",["5000 V/m","6000 V/m","1000 V/m","7000 V/m"],"Hai thành phần vuông góc: E = √(E<sub>1</sub>² + E<sub>2</sub>²) = 5000 V/m."],
+["2.15,4.1","Một vòng sắt, khối lượng 10 kg, lăn không trượt trên sàn ngang. Vận tốc của khối tâm là 2 m/s. Cần phải tốn một công bao nhiêu để làm cho nó dừng lại?",["40 J","30 J","20 J","10 J"],"Vòng: I = mR², ω = v/R → W<sub>đ</sub> = mv²/2 + Iω²/2 = mv² = 10·2² = 40 J. Công hãm bằng W<sub>đ</sub>."],
+["2.16","Trong phổ phát xạ của cơ thể người, tần số ứng với bước sóng mang nhiều năng lượng nhất là bao nhiêu? Biết nhiệt độ trung bình cơ thể người là 33°C.",["3,17·10¹³ Hz","3,17·10³ Hz","9,45·10⁻⁶ Hz","9,45 Hz"],"Wien: λ<sub>max</sub> = b/T = 2,898·10⁻³/306 ≈ 9,47·10⁻⁶ m; f = c/λ ≈ 3,17·10¹³ Hz."],
+["2.17","Nhận xét nào sau đây KHÔNG đúng về cảm ứng từ?",["Phụ thuộc vào chiều dài đoạn dây dẫn mang dòng điện","Có đơn vị là Tesla","Đặc trưng cho từ trường về phương diện tác dụng lực từ","Trùng với hướng của từ trường"],"B là đại lượng của từ trường tại một điểm, không phụ thuộc đoạn dây thử."],
+["2.18","Nhiệt độ là đại lượng vật lý đặc trưng cho mức độ:",["chuyển động hỗn loạn của các phân tử","chuyển động có trật tự của các phân tử","lạnh đi khi vật tiếp xúc với nước đá","nóng lên của vật khi có ma sát"],"Động năng trung bình W = (3/2)kT: T đo mức chuyển động hỗn loạn của phân tử."],
+["2.19","Một bình chứa khí oxi dung tích 10 lít ở áp suất 250 kPa và nhiệt độ 27°C. Khối lượng khí oxi trong bình là:",["32,1 g","22,4 g","25,8 g","12,6 g"],"pV = (m/M)RT → m = pVM/(RT) = 250·10³·0,01·32/(8,31·300) ≈ 32,1 g."],
+["2.20,4.13","Đại lượng đặc trưng cho khả năng bảo toàn chuyển động quay là",["momen quán tính","momen động lượng","khối lượng","momen lực"],"⚠ I = Σm<sub>i</sub>r<sub>i</sub>² đo mức quán tính khi quay. Có nơi chọn momen động lượng, nên đối chiếu giáo trình."],
+["3.1","Một đồng hồ có kim giờ dài 4 cm, kim phút dài 5 cm. Gọi ω<sub>p</sub>, ω<sub>g</sub> là vận tốc góc và v<sub>p</sub>, v<sub>g</sub> là vận tốc dài của đầu kim phút, kim giờ. Quan hệ nào sau đây là đúng?",["ω<sub>p</sub> = 12ω<sub>g</sub>; v<sub>p</sub> = 15v<sub>g</sub>","ω<sub>g</sub> = 12ω<sub>p</sub>; v<sub>p</sub> = 25v<sub>g</sub>","ω<sub>g</sub> = 12ω<sub>p</sub>; v<sub>g</sub> = 9v<sub>p</sub>","ω<sub>p</sub> = 12ω<sub>g</sub>; v<sub>g</sub> = 16v<sub>p</sub>"],"T<sub>phút</sub> = 1 h, T<sub>giờ</sub> = 12 h, ω = 2π/T → ω<sub>p</sub> = 12ω<sub>g</sub>. v = ωR → v<sub>p</sub>/v<sub>g</sub> = 12·5/4 = 15."],
+["3.2,4.7","Một động cơ nhiệt lí tưởng hoạt động giữa 2 nguồn nhiệt 100°C và 25,4°C, công mà động cơ thực hiện là 2 kJ. Để hiệu suất của động cơ đạt 25% thì phải tăng nhiệt độ nguồn nóng lên bao nhiêu?",["t = 125°C","t = 12,5°C","t = 1250°C","t = 152°C"],"H = 1 − T<sub>2</sub>/T<sub>1</sub> → T<sub>1</sub> = T<sub>2</sub>/(1 − H) = 298,4/0,75 ≈ 398 K ≈ 125°C."],
+["3.3","Động lượng của khối tâm của một hệ chất điểm có giá trị bằng:",["Tổng động lượng của các chất điểm","Tổng động lượng các chất điểm chia cho khối lượng của hệ","Không có câu nào đúng","Tổng động lượng các chất điểm nhân cho khối lượng của hệ"],"M{v}<sub>G</sub> = Σm<sub>i</sub>{v}<sub>i</sub>: bằng tổng động lượng của hệ."],
+["3.4","Tương tác nào sau đây là tương tác từ?",["Tương tác giữa hai dây dẫn song song có dòng điện","Tương tác của một hòn bi và trái đất","Tương tác giữa hai electron","Tương tác giữa electron và proton"],"Tương tác giữa các dòng điện hoặc nam châm là tương tác từ."],
+["3.6","Điều nào sau đây KHÔNG đúng khi nói về hiện tượng cảm ứng điện từ?",["Dòng điện cảm ứng xuất hiện trong mạch kín nằm yên trong từ trường không đổi","Dòng điện cảm ứng có thể tạo ra từ từ trường của dòng điện hoặc từ trường của nam châm vĩnh cửu","Trong hiện tượng cảm ứng điện từ, từ trường có thể sinh ra dòng điện","Dòng điện cảm ứng trong mạch chỉ tồn tại khi có từ thông biến thiên qua mạch"],"ε<sub>c</sub> = −dΦ/dt: từ thông không đổi thì không có dòng cảm ứng."],
+["3.7,4.2","Nhiệt độ phòng 30°C bằng bao nhiêu Kelvin?",["303 K","300 K","30 K","273 K"],"T(K) = t(°C) + 273 = 303 K."],
+["3.9","Cho vật ban đầu đứng yên trượt có ma sát từ đỉnh dốc trên mặt phẳng nghiêng đến cuối dốc:",["Động năng ở cuối dốc nhỏ hơn thế năng ở đỉnh dốc","Thế năng ở đỉnh dốc biến đổi hoàn toàn thành động năng ở cuối dốc","Cơ năng không thay đổi","Động năng ở cuối dốc lớn hơn thế năng ở đỉnh dốc"],"W<sub>đ</sub> = mgh − |A<sub>ms</sub>| &lt; mgh."],
+["3.11","Nhiệt độ của một vật đen tuyệt đối tăng từ 1000 K đến 2000 K. Năng suất phát xạ toàn phần của nó tăng hay giảm bao nhiêu lần?",["Tăng 16 lần","Giảm 8 lần","Tăng gấp đôi","Giảm 4 lần"],"R = σT⁴ → T gấp 2 thì R gấp 2⁴ = 16."],
+["3.12","1 nF bằng",["10⁻⁹ F","10⁻¹² F","10⁻³ F","10⁻⁶ F"],"Tiền tố n (nano) = 10⁻⁹."],
+["3.13","Một điện tích chuyển động tròn đều dưới tác dụng của lực Lo-ren-xơ, bán kính quỹ đạo của điện tích không phụ thuộc vào",["Kích thước của điện tích","Khối lượng của điện tích","Vận tốc của điện tích","Giá trị độ lớn của điện tích"],"Lực Lo-ren-xơ là lực hướng tâm: |q|vB = mv²/R → R = mv/(|q|B)."],
+["3.14","Trường lực nào sau đây không phải là lực thế?",["Trường lực ma sát","Trường trọng lực","Trường lực đàn hồi","Trường lực hấp dẫn"],"Lực thế có công không phụ thuộc đường đi; công của ma sát phụ thuộc đường đi."],
+["3.15","Các đường sức điện trường luôn hướng",["Từ nơi có điện thế cao đến nơi có điện thế thấp","Từ nơi có điện thế thấp đến nơi có điện thế cao","Ra xa các điện tích âm","Tới các điện tích dương"],"{E} = −grad V: hướng theo chiều điện thế giảm."],
+["3.16","Một vật được thả rơi tự do từ độ cao 3,6 m. Khi động năng của vật bằng hai lần thế năng của nó thì độ cao của vật bằng bao nhiêu?",["1,2 m","1,8 m","2,4 m","0,9 m"],"mgh<sub>0</sub> = W<sub>đ</sub> + W<sub>t</sub> = 3mgh → h = 3,6/3 = 1,2 m."],
+["3.18","Người ta phải thực hiện một công bằng 676 J để nén một lượng không khí trong quá trình đẳng nhiệt. Độ biến thiên nội năng của lượng không khí này và nhiệt lượng do không khí tỏa ra là:",["ΔU = 0, Q′ = 676 J","ΔU = 676 J, Q′ = 0 J","ΔU = 0, Q′ = 0 J","ΔU = −676 J, Q′ = 0 J"],"ΔU = A + Q, đẳng nhiệt ΔU = 0 → Q′ = −Q = A = 676 J."],
+["3.20","Định luật Ampe về tương tác giữa hai phần tử dòng điện:",["d{F} = (μμ₀/4π) · I₀d{l}₀ × (I d{l} × {r}) / r³","d{F} = (μμ₀/4π) · I₀d{l}₀ × ({r} × I d{l}) / r","d{F} = (μμ₀/4π) · I₀d{l}₀ × (I d{l} · {r}) / r³","d{F} = (μμ₀/4π) · I₀d{l}₀ × (I d{l} × {r}) / r"],"Ampe: d{F} = (μμ<sub>0</sub>/4π)·I<sub>0</sub>d{l}<sub>0</sub> × (I d{l} × {r})/r³. Nhớ: hai tích có hướng, mẫu là r³."],
+["4.3","Đơn vị của động lượng là:",["kg·m/s","N·m/s","N/s","N·m"],"p = mv → đơn vị kg·m/s."],
+["4.4","Đơn vị của vectơ cảm ứng điện trong hệ SI là",["C/m²","V·m","V/m","C/m"],"D = q/(4πr²) → đơn vị C/m²."],
+["4.5","Một điện tích −1 µC đặt trong chân không sinh ra điện trường tại một điểm cách nó 1 m có độ lớn và hướng là",["9000 V/m, hướng về phía nó","9·10⁹ V/m, hướng ra xa nó","9000 V/m, hướng ra xa nó","9·10⁹ V/m, hướng về phía nó"],"E = k|q|/r² = 9·10⁹·10⁻⁶/1² = 9000 V/m; q âm nên hướng về phía q."],
+["4.6","Từ thông gửi qua diện tích dS là đại lượng được xác định bởi:",["dΦ<sub>m</sub> = {B}·d{S}","dΦ<sub>m</sub> = {B}·dS","dΦ<sub>m</sub> = B·d{S}","dΦ<sub>m</sub> = B·dS"],"dΦ<sub>m</sub> = {B}·d{S} = B·dS·cos α (đại lượng vô hướng)."],
+["4.10","Một khối khí CO<sub>2</sub> có khối lượng 200 g chứa trong một bình kín. Đun nóng đẳng tích nhiệt độ tăng dần từ 20°C đến 108°C. Tính nhiệt lượng truyền cho khí.",["9972 J","0 J","8310 J","3324 J"],"⚠ Đẳng tích: Q = ΔU = (m/M)(i/2)RΔT = (200/44)·3·8,31·88 ≈ 9972 J (i = 6). Nếu coi CO<sub>2</sub> là phân tử thẳng (i = 5): 8310 J."],
+["4.11","Một photon năng lượng 1 MeV va chạm với electron tự do và tán xạ góc 90°. Bước sóng của photon đến là:",["1,24·10⁻¹² m","3,48·10⁻¹² m","4,38·10⁻¹² m","1,98·10⁻¹² m"],"λ = hc/ε = 1240 eV·nm / 10⁶ eV = 1,24·10⁻¹² m. Góc tán xạ chỉ cần khi tìm λ′."],
+["4.12","Định luật Len-xơ được dùng để:",["Xác định chiều dòng điện cảm ứng xuất hiện trong một mạch điện kín","Xác định sự biến thiên của từ thông qua một mạch điện kín, phẳng","Xác định cường độ của dòng điện cảm ứng xuất hiện trong một mạch điện kín","Xác định độ lớn của suất điện động cảm ứng trong một mạch điện kín"],"Len-xơ cho chiều dòng cảm ứng; độ lớn suất điện động tính theo Faraday."],
+["4.14","Chọn đáp án đúng. Công có thể biểu thị bằng tích của",["lực và quãng đường đi được","lực, quãng đường đi được và khoảng thời gian","năng lượng và khoảng thời gian","lực và vận tốc"],"A = F·s·cos α."],
+["4.15","Một đoạn dây dẫn mang dòng điện 2 A đặt trong một từ trường đều thì chịu một lực từ 8 N. Nếu dòng điện qua dây dẫn là 0,5 A thì nó chịu một lực từ có độ lớn là",["2 N","4 N","32 N","0,5 N"],"F = BIl·sin α tỉ lệ với I → F′ = 8·0,5/2 = 2 N."],
+["4.16","Phương trình chuyển động của vật rắn lăn không trượt với tác dụng lực F là:",["Cả hai phương trình F = m·a và M<sub>O</sub> = I<sub>O</sub>·β","Không có câu nào đúng","Chỉ F = m·a","Chỉ M<sub>O</sub> = I<sub>O</sub>·β"],"Tịnh tiến: ΣF = ma; quay: M = Iβ; lăn không trượt: a = βR."],
+["4.19","Chất điểm chuyển động với phương trình: x = A cos(ωt); y = B sin(ωt). Quỹ đạo là:",["Elip","Đường tròn tâm (A,0) và bán kính B","Không có câu nào đúng","Đường tròn tâm O bán kính A"],"cos²ωt + sin²ωt = 1 → x²/A² + y²/B² = 1: elip."]
+]}
+];
+
+const L='ABCDEF';
+let SUB=null, BANK=[];
+const $=id=>document.getElementById(id);
+const h=s=>SUB.vectors?s.replace(/\{([^}]+)\}/g,'<b class=v>$1</b>'):s;
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const source=s=>s.split(',').map(x=>{const [d,c]=x.split('.');return 'Đề '+d+' câu '+c}).join(', ');
+
+let S=null, home=true, armed=0;
+const read=k=>{try{return JSON.parse(localStorage.getItem('onthi:'+k))}catch(e){return null}};
+const write=(k,v)=>{try{localStorage.setItem('onthi:'+k,JSON.stringify(v))}catch(e){}};
+const mem={};
+let instant=!!read('instant');
+const save=()=>{mem[SUB.id]=S;write(SUB.id,S)};
+function openSubject(id){SUB=SUBJECTS.find(x=>x.id===id);BANK=SUB.bank;S=mem[id]||read(id);home=true;render();scrollTo(0,0)}
+function pick(k){if(S.seen[S.cur])return;S.ans[S.cur]=k;if(instant)S.seen[S.cur]=true}
+const left=()=>Math.max(0,S.end-Date.now());
+
+function start(ids,review){
+  S={items:ids.map(q=>({q,o:shuffle([...BANK[q][2].keys()])})),ans:ids.map(()=>null),flag:ids.map(()=>false),cur:0,end:Date.now()+ids.length*SUB.minutes/SUB.size*60000,done:false,review,seen:ids.map(()=>false)};
+  home=false;armed=0;save();render();scrollTo(0,0);
+}
+const newExam=()=>start(shuffle([...BANK.keys()]).slice(0,SUB.size),false);
+function submit(){S.done=true;home=false;save();render();scrollTo(0,0)}
+
+function tick(){
+  if(S&&!S.done&&left()===0){submit();return}
+  const t=$('timer');
+  if(home||!S||S.done){t.textContent='';return}
+  const s=Math.ceil(left()/1000);
+  t.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  t.className=s<=300?'low':'';
+}
+
+function render(){
+  const app=$('app');
+  const toggle=`<label class=chk><input type=checkbox id=instant ${instant?'checked':''}> Xem đáp án ngay sau khi chọn</label>`;
+  if(!SUB){
+    app.className='';
+    app.innerHTML=`<section class="card home"><h2>Chọn môn học</h2>${SUBJECTS.map(x=>`<button class=sub data-a=subject data-id=${x.id}><b>${x.name}</b><span class=mu>${x.bank.length} câu</span></button>`).join('')}</section>`;
+    tick();return;
+  }
+  if(home||!S){
+    app.className='';
+    app.innerHTML=`<section class="card home">
+      <h2>${SUB.name}</h2>
+      <p>Ngân hàng <b>${BANK.length}</b> câu. Mỗi đề ${Math.min(SUB.size,BANK.length)} câu ngẫu nhiên, trộn đáp án, ${SUB.minutes} phút.</p>
+      ${toggle}
+      <div class=row><button class=primary data-a=new>Bắt đầu thi</button>${S?`<button data-a=resume>${S.done?'Xem kết quả gần nhất':'Tiếp tục bài đang làm'}</button>`:''}</div>
+      <p class=mu>Bài làm được lưu tự động trên trình duyệt này. Đồng hồ vẫn chạy khi bạn đóng trang.</p>
+      <p class=mu>Đáp án do AI giải, không phải đáp án chính thức. Câu có dấu ⚠ nên đối chiếu giáo trình.</p>
+    </section>`;
+    tick();return;
+  }
+  app.className='wrap';
+  const n=S.items.length, right=S.ans.filter(a=>a===0).length, blank=S.ans.filter(a=>a===null).length;
+  const nums=S.items.map((_,i)=>{
+    const c=S.done?(S.ans[i]===0?'g':'r'):`${S.ans[i]!==null?'filled':''} ${i===S.cur?'cur':''} ${S.flag[i]?'flag':''}`;
+    return `<button class="${c}" data-a=go data-v=${i}>${i+1}</button>`;
+  }).join('');
+  let side, main;
+  if(!S.done){
+    const it=S.items[S.cur], [,q,opts,ex]=BANK[it.q];
+    side=`<p class=mu>Đã làm ${n-blank}/${n} câu. Chấm vàng là câu đánh dấu xem lại.</p>
+      ${toggle}
+      <button class="primary full" data-a=submit>Nộp bài</button>
+      <p class=mu>Phím tắt: A–D hoặc 1–4 để chọn, ← → chuyển câu, F đánh dấu.</p>`;
+    main=`<section class=card>
+      <div class=mu>Câu ${S.cur+1}/${n}${S.review?' (ôn lại câu sai)':''}</div>
+      <p class=q>${h(q)}</p>
+      ${it.o.map((k,j)=>`<button class="opt ${S.ans[S.cur]===k?'sel':''} ${S.seen[S.cur]?(k===0?'g':S.ans[S.cur]===k?'r':''):''}" data-a=pick data-v=${k}><i>${L[j]}</i><span>${h(opts[k])}</span></button>`).join('')}
+      ${S.seen[S.cur]?`<div class=sol><b class=${S.ans[S.cur]===0?'okt':'badt'}>${S.ans[S.cur]===0?'✓ Đúng':'✗ Sai, đáp án đúng được tô xanh'}</b><div class="${ex[0]==='⚠'?'warn':''}">${h(ex)}</div></div>`:''}
+      <div class=row>
+        <button data-a=prev ${S.cur===0?'disabled':''}>Câu trước</button>
+        <button data-a=flag>${S.flag[S.cur]?'Bỏ đánh dấu':'Đánh dấu xem lại'}</button>
+        <button data-a=next ${S.cur===n-1?'disabled':''}>Câu tiếp</button>
+      </div></section>`;
+  }else{
+    side=`<p class=mu>Xanh là đúng, đỏ là sai hoặc bỏ trống. Bấm số để xem câu đó.</p>`;
+    const score=String(Math.round(right/n*1000)/100).replace('.',',');
+    main=`<section class=card>
+      <div class=score>${score}<span class=mu> / 10</span></div>
+      <p>Đúng <b class=okt>${right}</b> câu, sai <b class=badt>${n-right-blank}</b> câu, bỏ trống <b>${blank}</b> câu.</p>
+      <div class=row>
+        <button class=primary data-a=new>Làm lại đề mới</button>
+        <button data-a=wrong ${right===n?'disabled':''}>Chỉ ôn lại các câu vừa làm sai (${n-right})</button>
+      </div></section>`
+    +S.items.map((it,i)=>{
+      const [s,q,opts,ex]=BANK[it.q], a=S.ans[i];
+      return `<section class="card" id=r${i}>
+        <div class=${a===0?'okt':'badt'}>Câu ${i+1}: ${a===0?'✓ Đúng':a===null?'✗ Chưa trả lời':'✗ Sai'}</div>
+        <p class=q>${h(q)}</p>
+        ${it.o.map((k,j)=>`<div class="ans ${k===0?'g':k===a?'r':''}"><i>${L[j]}</i><span>${h(opts[k])}${k===0?`<span class="tag okt">✓ ${a===0?'Bạn chọn đúng':'Đáp án đúng'}</span>`:k===a?'<span class="tag badt">✗ Bạn chọn</span>':''}</span></div>`).join('')}
+        <div class=sol><b>Công thức và cách giải</b><div class="${ex[0]==='⚠'?'warn':''}">${h(ex)}</div></div>
+        <div class=mu>Nguồn: ${source(s)}</div></section>`;
+    }).join('');
+  }
+  app.innerHTML=`<aside class=card><div class=grid>${nums}</div>${side}</aside><main>${main}</main>`;
+  tick();
+}
+
+const move=d=>{S.cur=Math.min(S.items.length-1,Math.max(0,S.cur+d))};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');
+  if(!b)return;
+  const a=b.dataset.a, v=+b.dataset.v;
+  if(a==='list'){SUB=null;S=null;home=true;render();return}
+  if(a==='subject')return openSubject(b.dataset.id);
+  if(a==='new')return newExam();
+  if(a==='resume'){home=false;render();return}
+  if(a==='wrong')return start(shuffle(S.items.filter((_,i)=>S.ans[i]!==0).map(x=>x.q)),true);
+  if(a==='go'){
+    if(S.done){$('r'+v).scrollIntoView({behavior:'smooth'});return}
+    S.cur=v;
+  }
+  if(a==='pick')pick(v);
+  if(a==='prev')move(-1);
+  if(a==='next')move(1);
+  if(a==='flag')S.flag[S.cur]=!S.flag[S.cur];
+  if(a==='submit'){
+    if(Date.now()<armed)return submit();
+    armed=Date.now()+4000;
+    b.textContent=`Bấm lần nữa để nộp (còn trống ${S.ans.filter(x=>x===null).length})`;
+    setTimeout(()=>{if(b.isConnected)b.textContent='Nộp bài'},4000);
+    return;
+  }
+  save();render();
+});
+
+document.addEventListener('keydown',e=>{
+  if(home||!S||S.done||e.ctrlKey||e.metaKey||e.altKey)return;
+  const k=e.key.toLowerCase(), o=S.items[S.cur].o;
+  let j='abcde'.indexOf(k);
+  if(j<0)j='12345'.indexOf(k);
+  if(k.length===1&&j>=0&&j<o.length)pick(o[j]);
+  else if(k==='arrowleft')move(-1);
+  else if(k==='arrowright')move(1);
+  else if(k==='f')S.flag[S.cur]=!S.flag[S.cur];
+  else return;
+  e.preventDefault();save();render();
+});
+
+document.addEventListener('change',e=>{
+  if(e.target.id!=='instant')return;
+  instant=e.target.checked;write('instant',instant);
+  if(S&&!S.done&&!home){if(instant)S.seen=S.ans.map((x,i)=>S.seen[i]||x!==null);save();render()}
+});
+setInterval(tick,500);
+render();
+</script>
+</body>
+</html>
